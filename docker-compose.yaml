@@ -1,0 +1,61 @@
+
+services:
+
+  mysql:
+    image: mysql:8.0
+    container_name: mysql
+    hostname: mysql
+    command: --default-authentication-plugin=mysql_native_password --lower-case-table-names=1
+    ports:
+      - "3306:3306"
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-55555555}
+      MYSQL_USER: ${MYSQL_USER:-wso2}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-WSO2}
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./dumps/ob_databases_dump.sql:/docker-entrypoint-initdb.d/ob_databases_dump.sql
+      - ./dumps/grants.sql:/docker-entrypoint-initdb.d/grants.sql
+    networks:
+      - ob-demo-network
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-P", "3306", "--protocol=TCP", "-u", "root", "-p55555555"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  wso2is:
+    image: eclipse-temurin:11-jdk-jammy
+    container_name: wso2is
+    hostname: wso2is
+    ports:
+      - "9446:9446"
+      - "9766:9766"
+    volumes:
+      - ./pack/IS_HOME:/home/wso2carbon/IS_HOME
+
+    environment:
+      - JAVA_HOME=/opt/java/openjdk
+      - JAVA_OPTS=-Xms512m -Xmx1024m
+    command: /home/wso2carbon/IS_HOME/bin/wso2server.sh
+    depends_on:
+      mysql:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -k -s -o /dev/null -w '%{http_code}' https://localhost:9446/carbon/admin/login.jsp | grep -q 200"]
+      interval: 30s
+      timeout: 10s
+      retries: 10
+      start_period: 120s
+    networks:
+      - ob-demo-network
+
+networks:
+  ob-demo-network:
+    driver: bridge
+
+volumes:
+  mysql_data:
+    driver: local
+
