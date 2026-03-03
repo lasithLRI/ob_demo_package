@@ -1,11 +1,22 @@
-
 services:
+
+  wso2-base:
+    build:
+      context: .
+      dockerfile: base/Dockerfile
+    image: wso2-base:local
+    # This service just builds the image, never runs
+    profiles: ["build-only"]
 
   mysql:
     image: mysql:8.0
     container_name: mysql
     hostname: mysql
-    command: --default-authentication-plugin=mysql_native_password --lower-case-table-names=1
+    command: >
+      --default-authentication-plugin=mysql_native_password
+      --lower-case-table-names=1
+      --innodb-buffer-pool-size=256M
+      --max-connections=200
     ports:
       - "3306:3306"
     environment:
@@ -14,8 +25,8 @@ services:
       MYSQL_PASSWORD: ${MYSQL_PASSWORD:-WSO2}
     volumes:
       - mysql_data:/var/lib/mysql
-      - ./dumps/ob_databases_dump.sql:/docker-entrypoint-initdb.d/ob_databases_dump.sql
-      - ./dumps/grants.sql:/docker-entrypoint-initdb.d/grants.sql
+      - ./dumps/ob_databases_dump.sql:/docker-entrypoint-initdb.d/01_ob_databases_dump.sql
+      - ./dumps/grants.sql:/docker-entrypoint-initdb.d/02_grants.sql
     networks:
       - ob-demo-network
     healthcheck:
@@ -26,19 +37,15 @@ services:
       start_period: 30s
 
   wso2is:
-    image: eclipse-temurin:11-jdk-jammy
+    build:
+      context: .
+      dockerfile: wso2is/Dockerfile
+    image: wso2is-local:latest
     container_name: wso2is
     hostname: wso2is
     ports:
       - "9446:9446"
       - "9766:9766"
-    volumes:
-      - ./pack/IS_HOME:/home/wso2carbon/IS_HOME
-
-    environment:
-      - JAVA_HOME=/opt/java/openjdk
-      - JAVA_OPTS=-Xms512m -Xmx1024m
-    command: /home/wso2carbon/IS_HOME/bin/wso2server.sh
     depends_on:
       mysql:
         condition: service_healthy
@@ -51,6 +58,26 @@ services:
     networks:
       - ob-demo-network
 
+  wso2apim:
+    build:
+      context: .
+      dockerfile: wso2apim/Dockerfile
+    image: wso2apim-local:latest
+    container_name: wso2apim
+    hostname: wso2apim
+    ports:
+      - "9443:9443"
+      - "8243:8243"
+      - "8280:8280"
+      - "9763:9763"
+    depends_on:
+      mysql:
+        condition: service_healthy
+      wso2is:
+        condition: service_healthy
+    networks:
+      - ob-demo-network
+
 networks:
   ob-demo-network:
     driver: bridge
@@ -58,4 +85,3 @@ networks:
 volumes:
   mysql_data:
     driver: local
-
