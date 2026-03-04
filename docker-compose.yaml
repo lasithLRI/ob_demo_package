@@ -58,6 +58,20 @@ services:
     networks:
       - ob-demo-network
 
+  nginx:
+    image: nginx:alpine
+    container_name: nginx
+    ports:
+      - "443:443"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf
+      - ./nginx/certs:/etc/nginx/certs
+    depends_on:
+      wso2is:
+        condition: service_healthy
+    networks:
+      - ob-demo-network
+
   wso2apim:
     build:
       context: .

@@ -1,12 +1,11 @@
 package com.wso2.openbanking.demo.controller;
 
-import com.fasterxml.jackson.databind.JsonNode;
-
 import javax.ws.rs.GET;
 import javax.ws.rs.Path;
 import javax.ws.rs.Produces;
 import javax.ws.rs.core.MediaType;
 
+@Path("")
 public class ApiController {
 
     @GET
